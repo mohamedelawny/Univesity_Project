@@ -938,9 +938,7 @@
         position: fixed;
         inset: 0;
         background: rgba(5, 8, 17, 0.68);
-        backdrop-filter: blur(4px);
-        -webkit-backdrop-filter: blur(4px);
-        z-index: 900;
+        z-index: 1000;
       }
 
       .sidebar-backdrop.show {
@@ -967,7 +965,7 @@
           background: var(--bg-secondary);
           box-shadow: 12px 0 36px rgba(0, 0, 0, 0.78);
           transform: translateX(-105%);
-          z-index: 1000;
+          z-index: 1001;
         }
         html[dir="rtl"] .sidebar {
           transform: translateX(105%);
