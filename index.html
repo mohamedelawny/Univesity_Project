@@ -1,0 +1,1371 @@
+<!DOCTYPE html>
+<html lang="en" class="dark" dir="ltr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Federated TinyML Predictive Maintenance Dashboard</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    colors: {
+                        darkBg: '#0B0F17',
+                        lightBg: '#F3F4F6',
+                        cardBgDark: '#111827',
+                        cardBgLight: '#FFFFFF',
+                        cardBorderDark: '#1F2937',
+                        cardBorderLight: '#E5E7EB',
+                        cyanAccent: '#06B6D4',
+                        emeraldAccent: '#10B981',
+                        amberAccent: '#F59E0B',
+                        crimsonAccent: '#EF4444'
+                    },
+                    fontFamily: {
+                        sans: ['Inter', 'Cairo', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace']
+                    }
+                }
+            }
+        }
+    </script>
+    <!-- FontAwesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Chart.js CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', 'Cairo', sans-serif;
+            transition: background-color 0.3s ease, color 0.3s ease;
+        }
+        .font-mono {
+            font-family: 'JetBrains Mono', monospace;
+        }
+
+        /* Glassmorphism Styles */
+        .dark .glass-panel {
+            background: rgba(17, 24, 39, 0.75);
+            backdrop-filter: blur(12px);
+            border: 1px solid #1F2937;
+            color: #E5E7EB;
+        }
+        .dark .glass-panel:hover {
+            border-color: #374151;
+        }
+
+        html:not(.dark) .glass-panel {
+            background: rgba(255, 255, 255, 0.85);
+            backdrop-filter: blur(12px);
+            border: 1px solid #E5E7EB;
+            color: #1F2937;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
+        }
+        html:not(.dark) .glass-panel:hover {
+            border-color: #D1D5DB;
+        }
+
+        /* Glow effects */
+        .glow-cyan {
+            box-shadow: 0 0 15px rgba(6, 182, 212, 0.25);
+        }
+        .glow-emerald {
+            box-shadow: 0 0 15px rgba(16, 185, 129, 0.25);
+        }
+
+        /* Scrollbar */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        .dark ::-webkit-scrollbar-track { background: #0B0F17; }
+        .dark ::-webkit-scrollbar-thumb { background: #1F2937; border-radius: 3px; }
+        ::-webkit-scrollbar-track { background: #F3F4F6; }
+        ::-webkit-scrollbar-thumb { background: #D1D5DB; border-radius: 3px; }
+
+        @keyframes pulse-cyan {
+            0%, 100% { opacity: 1; transform: scale(1); }
+            50% { opacity: 0.6; transform: scale(1.05); }
+        }
+        .animate-mesh-pulse {
+            animation: pulse-cyan 3s infinite ease-in-out;
+        }
+    </style>
+</head>
+<body class="h-screen flex overflow-hidden text-sm bg-lightBg dark:bg-darkBg text-gray-800 dark:text-gray-200">
+
+    <!-- SIDEBAR NAVIGATION -->
+    <aside class="w-64 bg-white dark:bg-cardBgDark border-r dark:border-cardBorderDark border-cardBorderLight flex flex-col justify-between shrink-0 z-20 transition-colors duration-300">
+        <div>
+            <!-- Logo Header -->
+            <div class="p-4 border-b dark:border-cardBorderDark border-cardBorderLight flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-cyanAccent to-blue-600 flex items-center justify-center text-white font-bold text-lg shadow-lg shadow-cyanAccent/20">
+                    <i class="fa-solid fa-microchip"></i>
+                </div>
+                <div>
+                    <h1 class="font-bold text-base tracking-wide dark:text-white text-gray-900 leading-tight">TinyML Mesh</h1>
+                    <p class="text-xs text-gray-500 dark:text-gray-400 font-mono" data-i18n="suiteVersion">PdM IIoT Suite v2.4</p>
+                </div>
+            </div>
+
+            <!-- Navigation Links -->
+            <nav class="p-3 space-y-1">
+                <button onclick="switchTab('overview')" id="nav-overview" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-cyanAccent bg-cyanAccent/10 border border-cyanAccent/30 font-medium transition-all">
+                    <i class="fa-solid fa-chart-line w-5 text-center"></i>
+                    <span data-i18n="navOverview">Fleet Overview</span>
+                </button>
+                <button onclick="switchTab('mesh')" id="nav-mesh" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-gray-500 dark:text-gray-400 hover:text-cyanAccent hover:bg-gray-100 dark:hover:bg-gray-800/60 font-medium transition-all">
+                    <i class="fa-solid fa-network-wired w-5 text-center"></i>
+                    <span data-i18n="navMesh">Mesh Topology</span>
+                </button>
+                <button onclick="switchTab('telemetry')" id="nav-telemetry" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-gray-500 dark:text-gray-400 hover:text-cyanAccent hover:bg-gray-100 dark:hover:bg-gray-800/60 font-medium transition-all">
+                    <i class="fa-solid fa-wave-square w-5 text-center"></i>
+                    <span data-i18n="navTelemetry">Edge AI Telemetry</span>
+                </button>
+                <button onclick="switchTab('federated')" id="nav-federated" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-gray-500 dark:text-gray-400 hover:text-cyanAccent hover:bg-gray-100 dark:hover:bg-gray-800/60 font-medium transition-all">
+                    <i class="fa-solid fa-brain w-5 text-center"></i>
+                    <span data-i18n="navFederated">FedProx Analytics</span>
+                </button>
+                <button onclick="switchTab('benchmark')" id="nav-benchmark" class="nav-btn w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-gray-500 dark:text-gray-400 hover:text-cyanAccent hover:bg-gray-100 dark:hover:bg-gray-800/60 font-medium transition-all">
+                    <i class="fa-solid fa-scale-balanced w-5 text-center"></i>
+                    <span data-i18n="navBenchmark">Academic Benchmark</span>
+                </button>
+            </nav>
+        </div>
+
+        <!-- Hardware & Project Specs Widget -->
+        <div class="p-4 m-3 rounded-xl bg-gray-100 dark:bg-gray-900/80 border dark:border-cardBorderDark border-cardBorderLight space-y-2">
+            <div class="flex justify-between items-center text-xs">
+                <span class="text-gray-500 dark:text-gray-400" data-i18n="targetMcu">Target MCU:</span>
+                <span class="font-mono text-cyanAccent">ESP32-S3 N16R8</span>
+            </div>
+            <div class="flex justify-between items-center text-xs">
+                <span class="text-gray-500 dark:text-gray-400" data-i18n="sensors">Sensors:</span>
+                <span class="font-mono text-gray-700 dark:text-gray-200">ADXL1002 + ICS-43434</span>
+            </div>
+            <div class="flex justify-between items-center text-xs">
+                <span class="text-gray-500 dark:text-gray-400" data-i18n="network">Network:</span>
+                <span class="font-mono text-emeraldAccent">ESP-WIFI-MESH</span>
+            </div>
+            <div class="pt-2 border-t dark:border-gray-800 border-gray-300 text-[11px] text-gray-500 dark:text-gray-400 flex items-center justify-between">
+                <span data-i18n="flRound">FedProx Round:</span>
+                <span class="font-mono text-amberAccent font-bold" id="sidebar-fl-round">#42</span>
+            </div>
+        </div>
+    </aside>
+
+    <!-- MAIN CONTENT CONTAINER -->
+    <div class="flex-1 flex flex-col min-w-0 overflow-hidden">
+
+        <!-- TOP HEADER NAVBAR -->
+        <header class="h-16 bg-white/80 dark:bg-cardBgDark/80 backdrop-blur-md border-b dark:border-cardBorderDark border-cardBorderLight px-6 flex items-center justify-between z-10 shrink-0 transition-colors duration-300">
+            <div class="flex items-center gap-4">
+                <h2 id="page-title" class="text-lg font-bold dark:text-white text-gray-900 tracking-wide" data-i18n="titleOverview">Fleet Executive Overview</h2>
+                <span class="px-2.5 py-1 rounded-full text-xs font-mono bg-emeraldAccent/10 text-emeraldAccent border border-emeraldAccent/30 flex items-center gap-1.5">
+                    <span class="w-2 h-2 rounded-full bg-emeraldAccent animate-ping"></span>
+                    <span data-i18n="mqttStatus">MQTT Bridge: Online</span>
+                </span>
+            </div>
+
+            <!-- Header Badges & Action Controls -->
+            <div class="flex items-center gap-3">
+                <div class="hidden md:flex items-center gap-3 px-3 py-1.5 rounded-lg bg-gray-100 dark:bg-gray-900/80 border dark:border-cardBorderDark border-cardBorderLight text-xs font-mono">
+                    <span class="text-gray-500 dark:text-gray-400" data-i18n="meshLatency">Mesh Latency:</span>
+                    <span class="text-cyanAccent font-semibold" id="header-latency">7.8 ms</span>
+                    <span class="text-gray-400">|</span>
+                    <span class="text-gray-500 dark:text-gray-400" data-i18n="loss">Loss:</span>
+                    <span class="text-emeraldAccent font-semibold">0.02%</span>
+                </div>
+
+                <!-- Controls: Language Switcher & Theme Toggle -->
+                <div class="flex items-center gap-2">
+                    <!-- Language Switcher -->
+                    <button onclick="toggleLanguage()" class="px-3 py-1.5 rounded-lg bg-cyanAccent/10 hover:bg-cyanAccent/20 text-cyanAccent border border-cyanAccent/30 text-xs font-bold transition-all flex items-center gap-1.5">
+                        <i class="fa-solid fa-language text-sm"></i>
+                        <span id="lang-btn-text">العربية</span>
+                    </button>
+
+                    <!-- Theme Toggle -->
+                    <button onclick="toggleTheme()" class="w-9 h-9 rounded-lg bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-amberAccent border dark:border-gray-700 border-gray-300 flex items-center justify-center transition-all hover:scale-105">
+                        <i id="theme-icon" class="fa-solid fa-sun text-sm"></i>
+                    </button>
+
+                    <button onclick="triggerSimulatedAnomaly()" class="px-3 py-1.5 rounded-lg bg-amberAccent/10 hover:bg-amberAccent/20 text-amberAccent border border-amberAccent/30 text-xs font-medium transition-all flex items-center gap-2">
+                        <i class="fa-solid fa-bolt"></i>
+                        <span data-i18n="injectFault">Inject Fault</span>
+                    </button>
+                    <button onclick="exportReport()" class="px-3 py-1.5 rounded-lg bg-cyanAccent/10 hover:bg-cyanAccent/20 text-cyanAccent border border-cyanAccent/30 text-xs font-medium transition-all flex items-center gap-2">
+                        <i class="fa-solid fa-file-arrow-down"></i>
+                        <span data-i18n="exportPdf">Export PDF</span>
+                    </button>
+                </div>
+            </div>
+        </header>
+
+        <!-- DASHBOARD TAB CONTENT AREA -->
+        <main class="flex-1 overflow-y-auto p-6 space-y-6">
+
+            <!-- ========================================== -->
+            <!-- SECTION A: EXECUTIVE FLEET OVERVIEW -->
+            <!-- ========================================== -->
+            <div id="tab-overview" class="tab-content space-y-6">
+                <!-- KPI Stat Cards -->
+                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4">
+                    <!-- Total Nodes -->
+                    <div class="glass-panel p-4 rounded-xl flex flex-col justify-between">
+                        <div class="flex justify-between items-start">
+                            <span class="text-xs text-gray-500 dark:text-gray-400 font-medium" data-i18n="kpiNodes">Active ESP32 Nodes</span>
+                            <i class="fa-solid fa-server text-cyanAccent"></i>
+                        </div>
+                        <div class="mt-2">
+                            <span class="text-2xl font-bold font-mono dark:text-white text-gray-900" id="stat-nodes">18</span>
+                            <span class="text-xs text-emeraldAccent ml-2"><i class="fa-solid fa-circle-check"></i> <span data-i18n="kpiOnline">100% online</span></span>
+                        </div>
+                        <div class="mt-2 text-[11px] text-gray-500 dark:text-gray-400 font-mono" data-i18n="kpiNodeBreakdown">5 Relays | 12 Leaves | 1 Gateway</div>
+                    </div>
+
+                    <!-- Max Hop Depth -->
+                    <div class="glass-panel p-4 rounded-xl flex flex-col justify-between">
+                        <div class="flex justify-between items-start">
+                            <span class="text-xs text-gray-500 dark:text-gray-400 font-medium" data-i18n="kpiHop">Mesh Hop Depth</span>
+                            <i class="fa-solid fa-sitemap text-indigo-500"></i>
+                        </div>
+                        <div class="mt-2">
+                            <span class="text-2xl font-bold font-mono dark:text-white text-gray-900">6 <span class="text-xs text-gray-400 font-normal" data-i18n="kpiMaxHop">/ 25 Max</span></span>
+                            <span class="text-xs text-cyanAccent ml-2"><i class="fa-solid fa-signal"></i> <span data-i18n="kpiSelfHealing">Self-healing</span></span>
+                        </div>
+                        <div class="mt-2 text-[11px] text-gray-500 dark:text-gray-400 font-mono">Avg RSSI: -64 dBm</div>
+                    </div>
+
+                    <!-- Fleet Health Index -->
+                    <div class="glass-panel p-4 rounded-xl flex flex-col justify-between">
+                        <div class="flex justify-between items-start">
+                            <span class="text-xs text-gray-500 dark:text-gray-400 font-medium" data-i18n="kpiHealth">Fleet Health Index</span>
+                            <i class="fa-solid fa-heart-pulse text-emeraldAccent"></i>
+                        </div>
+                        <div class="mt-2">
+                            <span class="text-2xl font-bold font-mono text-emeraldAccent" id="stat-health">96.4%</span>
+                            <span class="text-xs text-gray-400 ml-2" data-i18n="nominal">Nominal</span>
+                        </div>
+                        <div class="w-full bg-gray-200 dark:bg-gray-800 h-1.5 rounded-full mt-3 overflow-hidden">
+                            <div class="bg-emeraldAccent h-full rounded-full transition-all duration-500" style="width: 96.4%" id="health-bar"></div>
+                        </div>
+                    </div>
+
+                    <!-- Active Anomalies -->
+                    <div class="glass-panel p-4 rounded-xl flex flex-col justify-between">
+                        <div class="flex justify-between items-start">
+                            <span class="text-xs text-gray-500 dark:text-gray-400 font-medium" data-i18n="kpiAnomalies">Active Anomalies</span>
+                            <i class="fa-solid fa-triangle-exclamation text-amberAccent"></i>
+                        </div>
+                        <div class="mt-2">
+                            <span class="text-2xl font-bold font-mono text-amberAccent" id="stat-anomalies">1</span>
+                            <span class="text-xs text-amberAccent ml-2 font-mono">MSE &gt; 0.045</span>
+                        </div>
+                        <div class="mt-2 text-[11px] text-gray-500 dark:text-gray-400 font-mono" data-i18n="node04Drift">Node #04 Bearing Drift</div>
+                    </div>
+
+                    <!-- FL Round -->
+                    <div class="glass-panel p-4 rounded-xl flex flex-col justify-between">
+                        <div class="flex justify-between items-start">
+                            <span class="text-xs text-gray-500 dark:text-gray-400 font-medium" data-i18n="kpiFl">FedProx FL Round</span>
+                            <i class="fa-solid fa-network-wired text-purple-500"></i>
+                        </div>
+                        <div class="mt-2">
+                            <span class="text-2xl font-bold font-mono text-purple-600 dark:text-purple-300" id="stat-fl-round">#42</span>
+                            <span class="text-xs text-purple-500 ml-2 font-mono">µ = 0.01</span>
+                        </div>
+                        <div class="mt-2 text-[11px] text-gray-500 dark:text-gray-400 font-mono" data-i18n="aggLoss">Aggregated Loss: 0.0082</div>
+                    </div>
+                </div>
+
+                <!-- Charts Row: Realtime MSE Score + Anomaly Logs -->
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                    <!-- Real-Time Anomaly MSE Score Chart -->
+                    <div class="lg:col-span-2 glass-panel p-5 rounded-xl space-y-4">
+                        <div class="flex justify-between items-center">
+                            <div>
+                                <h3 class="font-bold dark:text-white text-gray-900 text-base" data-i18n="chartRealtimeMseTitle">Real-Time Anomaly Score Trend (MSE)</h3>
+                                <p class="text-xs text-gray-500 dark:text-gray-400" data-i18n="chartRealtimeMseSub">On-device Autoencoder reconstruction error across fleet</p>
+                            </div>
+                            <div class="flex items-center gap-3 font-mono text-xs">
+                                <span class="flex items-center gap-1.5"><span class="w-3 h-0.5 bg-cyanAccent"></span> <span data-i18n="legendNormalMse">Normal MSE</span></span>
+                                <span class="flex items-center gap-1.5"><span class="w-3 h-0.5 bg-crimsonAccent"></span> <span data-i18n="legendThreshold">Anomaly Threshold</span></span>
+                            </div>
+                        </div>
+                        <div class="h-64">
+                            <canvas id="chart-fleet-mse"></canvas>
+                        </div>
+                    </div>
+
+                    <!-- Live Anomaly Feed & Alert Stream -->
+                    <div class="glass-panel p-5 rounded-xl flex flex-col justify-between">
+                        <div class="flex justify-between items-center border-b dark:border-cardBorderDark border-cardBorderLight pb-3">
+                            <h3 class="font-bold dark:text-white text-gray-900 text-base" data-i18n="liveAlertsTitle">Live Anomaly Stream</h3>
+                            <span class="text-xs font-mono text-cyanAccent" data-i18n="realtimeFeed">Real-time Feed</span>
+                        </div>
+                        <div class="flex-1 my-3 overflow-y-auto space-y-2 max-h-56 pr-1" id="alert-feed">
+                            <!-- Alert Items Inserted Dynamically -->
+                        </div>
+                        <div class="pt-2 border-t dark:border-cardBorderDark border-cardBorderLight text-center">
+                            <span class="text-xs text-gray-500" data-i18n="alertClearNotice">Auto-clears nominal warnings after 60s</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ========================================== -->
+            <!-- SECTION B: MESH NETWORK TOPOLOGY -->
+            <!-- ========================================== -->
+            <div id="tab-mesh" class="tab-content hidden space-y-6">
+                <div class="glass-panel p-5 rounded-xl space-y-4">
+                    <div class="flex justify-between items-center">
+                        <div>
+                            <h3 class="font-bold dark:text-white text-gray-900 text-base" data-i18n="meshGraphTitle">ESP-WIFI-MESH Topology Graph</h3>
+                            <p class="text-xs text-gray-500 dark:text-gray-400" data-i18n="meshGraphSub">Self-organizing tree structure up to 25 hops deep | Interactive Node Inspector</p>
+                        </div>
+                        <div class="flex gap-2">
+                            <span class="px-2.5 py-1 rounded bg-cyanAccent/10 text-cyanAccent border border-cyanAccent/30 text-xs font-mono" data-i18n="rootGateway">Root Gateway (Pi 5)</span>
+                            <span class="px-2.5 py-1 rounded bg-indigo-500/10 text-indigo-400 border border-indigo-500/30 text-xs font-mono" data-i18n="relayNode">Relay Node</span>
+                            <span class="px-2.5 py-1 rounded bg-emeraldAccent/10 text-emeraldAccent border border-emeraldAccent/30 text-xs font-mono" data-i18n="leafSensor">Leaf Sensor</span>
+                        </div>
+                    </div>
+
+                    <!-- Visual Mesh Canvas Simulation -->
+                    <div class="relative w-full h-96 bg-gray-100 dark:bg-gray-950/80 rounded-xl border dark:border-cardBorderDark border-cardBorderLight p-4 overflow-hidden flex items-center justify-center transition-colors duration-300" id="mesh-container">
+                        <!-- Root Node -->
+                        <div onclick="inspectMeshNode('Gateway-01', 'Root Gateway', 'Pi 5 + ESP32 Bridge', '0 dBm', 'Direct UART', '100%')" class="absolute top-8 left-1/2 -translate-x-1/2 p-3 rounded-xl bg-cyanAccent/20 border-2 border-cyanAccent text-center cursor-pointer hover:scale-105 transition-all shadow-lg glow-cyan z-10">
+                            <i class="fa-solid fa-tower-cell text-cyanAccent text-lg mb-1"></i>
+                            <div class="text-xs font-bold font-mono dark:text-white text-gray-900">Root Gateway</div>
+                            <div class="text-[10px] text-gray-500 dark:text-gray-400 font-mono">IP: 192.168.1.100</div>
+                        </div>
+
+                        <!-- Connector Lines SVG -->
+                        <svg class="absolute inset-0 w-full h-full pointer-events-none stroke-gray-400 dark:stroke-gray-700 stroke-2" style="stroke-dasharray: 4;">
+                            <line x1="50%" y1="70" x2="25%" y2="160" class="stroke-cyanAccent/50"></line>
+                            <line x1="50%" y1="70" x2="50%" y2="160" class="stroke-cyanAccent/50"></line>
+                            <line x1="50%" y1="70" x2="75%" y2="160" class="stroke-cyanAccent/50"></line>
+                            <line x1="25%" y1="200" x2="15%" y2="290"></line>
+                            <line x1="25%" y1="200" x2="35%" y2="290"></line>
+                            <line x1="75%" y1="200" x2="65%" y2="290"></line>
+                            <line x1="75%" y1="200" x2="85%" y2="290"></line>
+                        </svg>
+
+                        <!-- Hop Layer 1: Relays -->
+                        <div class="absolute top-40 w-full flex justify-around px-12 z-10">
+                            <div onclick="inspectMeshNode('ESP32-R01', 'Relay Hop 1', 'ESP32-S3 WROOM-1U', '-58 dBm', '2.4GHz Wi-Fi Mesh', 'Mains Power')" class="p-2.5 rounded-lg bg-indigo-50 dark:bg-indigo-950/80 border border-indigo-400 text-center cursor-pointer hover:scale-105 transition-all">
+                                <i class="fa-solid fa-diagram-project text-indigo-500 text-sm"></i>
+                                <div class="text-xs font-bold font-mono dark:text-white text-gray-900">Relay #01</div>
+                                <div class="text-[10px] text-gray-500 dark:text-gray-400 font-mono">Hop 1 | -58dBm</div>
+                            </div>
+
+                            <div onclick="inspectMeshNode('ESP32-R02', 'Relay Hop 1', 'ESP32-S3 WROOM-1U', '-62 dBm', '2.4GHz Wi-Fi Mesh', 'Mains Power')" class="p-2.5 rounded-lg bg-indigo-50 dark:bg-indigo-950/80 border border-indigo-400 text-center cursor-pointer hover:scale-105 transition-all">
+                                <i class="fa-solid fa-diagram-project text-indigo-500 text-sm"></i>
+                                <div class="text-xs font-bold font-mono dark:text-white text-gray-900">Relay #02</div>
+                                <div class="text-[10px] text-gray-500 dark:text-gray-400 font-mono">Hop 1 | -62dBm</div>
+                            </div>
+
+                            <div onclick="inspectMeshNode('ESP32-R03', 'Relay Hop 1', 'ESP32-S3 WROOM-1U', '-54 dBm', '2.4GHz Wi-Fi Mesh', 'Mains Power')" class="p-2.5 rounded-lg bg-indigo-50 dark:bg-indigo-950/80 border border-indigo-400 text-center cursor-pointer hover:scale-105 transition-all">
+                                <i class="fa-solid fa-diagram-project text-indigo-500 text-sm"></i>
+                                <div class="text-xs font-bold font-mono dark:text-white text-gray-900">Relay #03</div>
+                                <div class="text-[10px] text-gray-500 dark:text-gray-400 font-mono">Hop 1 | -54dBm</div>
+                            </div>
+                        </div>
+
+                        <!-- Hop Layer 2: Leaf Nodes -->
+                        <div class="absolute top-72 w-full flex justify-around px-6 z-10">
+                            <div onclick="inspectMeshNode('Node-01', 'Water Pump Motor', 'ADXL1002 + MEMS', '-71 dBm', 'Relay #01', 'LiPo 3.7V')" class="p-2 rounded-lg bg-emerald-50 dark:bg-emerald-950/80 border border-emerald-500 text-center cursor-pointer hover:scale-105 transition-all">
+                                <i class="fa-solid fa-fan text-emerald-500 text-xs"></i>
+                                <div class="text-[11px] font-bold font-mono dark:text-white text-gray-900">Node-01 (Pump)</div>
+                                <div class="text-[9px] text-emerald-500 font-mono" data-i18n="nominal">Normal</div>
+                            </div>
+
+                            <div onclick="inspectMeshNode('Node-02', 'Air Compressor', 'ADXL345 + MEMS', '-68 dBm', 'Relay #01', 'LiPo 3.7V')" class="p-2 rounded-lg bg-emerald-50 dark:bg-emerald-950/80 border border-emerald-500 text-center cursor-pointer hover:scale-105 transition-all">
+                                <i class="fa-solid fa-compressor text-emerald-500 text-xs"></i>
+                                <div class="text-[11px] font-bold font-mono dark:text-white text-gray-900">Node-02 (Comp)</div>
+                                <div class="text-[9px] text-emerald-500 font-mono" data-i18n="nominal">Normal</div>
+                            </div>
+
+                            <div onclick="inspectMeshNode('Node-04', 'Conveyor Drive Motor', 'ADXL1002 + MEMS', '-79 dBm', 'Relay #03', 'Supercap 0.47F')" class="p-2 rounded-lg bg-amber-50 dark:bg-amber-950/80 border border-amber-500 text-center cursor-pointer hover:scale-105 transition-all animate-mesh-pulse">
+                                <i class="fa-solid fa-gears text-amber-500 text-xs"></i>
+                                <div class="text-[11px] font-bold font-mono dark:text-white text-gray-900">Node-04 (Conveyor)</div>
+                                <div class="text-[9px] text-amber-500 font-mono" data-i18n="anomalyDrift">Anomaly (Drift)</div>
+                            </div>
+
+                            <div onclick="inspectMeshNode('Node-05', 'Exhaust Fan Blower', 'ADXL345 + MEMS', '-73 dBm', 'Relay #03', 'Energy Harvester')" class="p-2 rounded-lg bg-emerald-50 dark:bg-emerald-950/80 border border-emerald-500 text-center cursor-pointer hover:scale-105 transition-all">
+                                <i class="fa-solid fa-wind text-emerald-500 text-xs"></i>
+                                <div class="text-[11px] font-bold font-mono dark:text-white text-gray-900">Node-05 (Blower)</div>
+                                <div class="text-[9px] text-emerald-500 font-mono" data-i18n="nominal">Normal</div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Node Inspector Detail Panel -->
+                    <div class="p-4 rounded-xl bg-gray-100 dark:bg-gray-900 border dark:border-cardBorderDark border-cardBorderLight flex flex-col md:flex-row justify-between items-center gap-4" id="node-inspector">
+                        <div class="flex items-center gap-4">
+                            <div class="w-12 h-12 rounded-xl bg-cyanAccent/10 border border-cyanAccent/30 flex items-center justify-center text-cyanAccent text-xl font-mono" id="insp-icon">
+                                <i class="fa-solid fa-microchip"></i>
+                            </div>
+                            <div>
+                                <h4 class="font-bold dark:text-white text-gray-900 text-base" id="insp-title">Node-04 Inspector (Conveyor Drive)</h4>
+                                <p class="text-xs text-gray-500 dark:text-gray-400 font-mono" id="insp-sub">MAC: 24:DC:C3:A1:8F:04 | Hop Level: 2</p>
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-2 md:grid-cols-4 gap-4 font-mono text-xs w-full md:w-auto">
+                            <div class="bg-white dark:bg-cardBgDark p-2 rounded border dark:border-cardBorderDark border-cardBorderLight">
+                                <span class="text-gray-500 block text-[10px]" data-i18n="mcuHardware">MCU Hardware:</span>
+                                <span class="dark:text-gray-200 text-gray-800 font-bold" id="insp-mcu">ESP32-S3 N16R8</span>
+                            </div>
+                            <div class="bg-white dark:bg-cardBgDark p-2 rounded border dark:border-cardBorderDark border-cardBorderLight">
+                                <span class="text-gray-500 block text-[10px]" data-i18n="signalRssi">Signal RSSI:</span>
+                                <span class="text-amberAccent font-bold" id="insp-rssi">-79 dBm</span>
+                            </div>
+                            <div class="bg-white dark:bg-cardBgDark p-2 rounded border dark:border-cardBorderDark border-cardBorderLight">
+                                <span class="text-gray-500 block text-[10px]" data-i18n="parentNode">Parent Node:</span>
+                                <span class="text-indigo-500 font-bold" id="insp-parent">Relay #03</span>
+                            </div>
+                            <div class="bg-white dark:bg-cardBgDark p-2 rounded border dark:border-cardBorderDark border-cardBorderLight">
+                                <span class="text-gray-500 block text-[10px]" data-i18n="powerSource">Power Source:</span>
+                                <span class="text-emeraldAccent font-bold" id="insp-power">Piezo + Supercap</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ========================================== -->
+            <!-- SECTION C: MACHINE TELEMETRY & TINYML -->
+            <!-- ========================================== -->
+            <div id="tab-telemetry" class="tab-content hidden space-y-6">
+                <!-- Machine Telemetry Top Select Bar -->
+                <div class="glass-panel p-4 rounded-xl flex flex-col md:flex-row justify-between items-center gap-4">
+                    <div class="flex items-center gap-3">
+                        <label class="text-xs text-gray-500 dark:text-gray-400 font-medium" data-i18n="selectMachine">Select Monitored Machine:</label>
+                        <select id="telemetry-node-select" class="bg-white dark:bg-gray-900 border dark:border-cardBorderDark border-cardBorderLight dark:text-white text-gray-900 text-xs rounded-lg p-2 font-mono focus:border-cyanAccent outline-none">
+                            <option value="Node-04">Node-04: Industrial Conveyor Drive (Anomaly Active)</option>
+                            <option value="Node-01">Node-01: Main Centrifugal Pump (Healthy)</option>
+                            <option value="Node-02">Node-02: Rotary Screw Compressor (Healthy)</option>
+                        </select>
+                    </div>
+                    <div class="flex items-center gap-4 text-xs font-mono">
+                        <span class="text-gray-500 dark:text-gray-400"><span data-i18n="dspSampling">DSP Sampling Rate:</span> <span class="text-cyanAccent font-bold">16 kHz</span></span>
+                        <span class="text-gray-500 dark:text-gray-400"><span data-i18n="fftWindow">FFT Window:</span> <span class="text-emeraldAccent font-bold">1024 pt (Hann)</span></span>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                    <!-- FFT Vibration Frequency Spectrum -->
+                    <div class="glass-panel p-5 rounded-xl space-y-3">
+                        <div class="flex justify-between items-center">
+                            <div>
+                                <h3 class="font-bold dark:text-white text-gray-900 text-base" data-i18n="fftTitle">Vibration FFT Spectrum Analysis</h3>
+                                <p class="text-xs text-gray-500 dark:text-gray-400" data-i18n="fftSub">ADXL1002 Piezo Accelerometer (0 Hz - 8 kHz Bins)</p>
+                            </div>
+                            <span class="text-xs font-mono text-cyanAccent">Peak: 2.1 kHz</span>
+                        </div>
+                        <div class="h-60">
+                            <canvas id="chart-fft-spectrum"></canvas>
+                        </div>
+                    </div>
+
+                    <!-- MFCC Audio Feature Extraction -->
+                    <div class="glass-panel p-5 rounded-xl space-y-3">
+                        <div class="flex justify-between items-center">
+                            <div>
+                                <h3 class="font-bold dark:text-white text-gray-900 text-base" data-i18n="mfccTitle">Acoustic MFCC Feature Vector</h3>
+                                <p class="text-xs text-gray-500 dark:text-gray-400" data-i18n="mfccSub">ICS-43434 MEMS Acoustic Microphones (13 Mel Coefficients)</p>
+                            </div>
+                            <span class="text-xs font-mono text-purple-500">I2S Digital Stream</span>
+                        </div>
+                        <div class="h-60">
+                            <canvas id="chart-mfcc-features"></canvas>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- On-Device TinyML Autoencoder Monitor -->
+                <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                    <!-- Autoencoder Reconstruction Error Graph -->
+                    <div class="lg:col-span-2 glass-panel p-5 rounded-xl space-y-3">
+                        <div class="flex justify-between items-center">
+                            <div>
+                                <h3 class="font-bold dark:text-white text-gray-900 text-base" data-i18n="tinyMlTitle">On-Device TinyML Anomaly Detector (AifES Autoencoder)</h3>
+                                <p class="text-xs text-gray-500 dark:text-gray-400" data-i18n="tinyMlSub">32 Features Input -&gt; 16 Bottleneck -&gt; 32 Reconstruction (MSE)</p>
+                            </div>
+                            <span class="px-2 py-0.5 rounded bg-amberAccent/10 text-amberAccent border border-amberAccent/30 text-xs font-mono" data-i18n="warningBearing">Status: Bearing Wear Warning</span>
+                        </div>
+                        <div class="h-56">
+                            <canvas id="chart-telemetry-mse"></canvas>
+                        </div>
+                    </div>
+
+                    <!-- Energy Harvesting & Supercapacitor Monitor Widget -->
+                    <div class="glass-panel p-5 rounded-xl space-y-4 flex flex-col justify-between">
+                        <div>
+                            <h3 class="font-bold dark:text-white text-gray-900 text-base border-b dark:border-cardBorderDark border-cardBorderLight pb-2" data-i18n="energyTitle">Autonomous Energy Harvester</h3>
+                            <p class="text-xs text-gray-500 dark:text-gray-400 mt-1">Midé Piezo Harvester + LTC3588-1 PMIC</p>
+                        </div>
+
+                        <div class="space-y-3 font-mono">
+                            <div>
+                                <div class="flex justify-between text-xs mb-1">
+                                    <span class="text-gray-500 dark:text-gray-400" data-i18n="supercapVolts">Supercap Voltage (0.47F):</span>
+                                    <span class="text-emeraldAccent font-bold">4.12 V / 5.5 V</span>
+                                </div>
+                                <div class="w-full bg-gray-200 dark:bg-gray-800 h-2 rounded-full overflow-hidden">
+                                    <div class="bg-emeraldAccent h-full rounded-full" style="width: 75%"></div>
+                                </div>
+                            </div>
+
+                            <div class="p-3 bg-gray-50 dark:bg-gray-900 rounded-lg border dark:border-cardBorderDark border-cardBorderLight text-xs space-y-1.5">
+                                <div class="flex justify-between">
+                                    <span class="text-gray-500 dark:text-gray-400" data-i18n="dutyCycle">Sleep/Wake Cycle:</span>
+                                    <span class="dark:text-white text-gray-800">150s Sleep / 1s Active</span>
+                                </div>
+                                <div class="flex justify-between">
+                                    <span class="text-gray-500 dark:text-gray-400" data-i18n="energyCycle">Energy Per Cycle:</span>
+                                    <span class="text-cyanAccent">129 mJ</span>
+                                </div>
+                                <div class="flex justify-between">
+                                    <span class="text-gray-500 dark:text-gray-400" data-i18n="harvestRate">Harvesting Rate:</span>
+                                    <span class="text-emeraldAccent">~1.0 mW continuous</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="text-[11px] text-gray-500 dark:text-gray-400 font-mono text-center" data-i18n="zeroBattery">
+                            Zero battery replacement required
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ========================================== -->
+            <!-- SECTION D: FEDERATED LEARNING (FEDPROX) -->
+            <!-- ========================================== -->
+            <div id="tab-federated" class="tab-content hidden space-y-6">
+                <!-- FedProx Architecture Banner -->
+                <div class="glass-panel p-5 rounded-xl bg-gradient-to-r from-purple-900/20 via-cardBgLight dark:via-cardBgDark to-cardBgLight dark:to-cardBgDark border border-purple-500/30 flex flex-col md:flex-row justify-between items-center gap-4">
+                    <div class="space-y-1">
+                        <div class="flex items-center gap-2">
+                            <span class="px-2.5 py-0.5 rounded-full text-xs font-mono bg-purple-500/20 text-purple-600 dark:text-purple-300 border border-purple-500/30" data-i18n="privacyBadge">Privacy-Preserving AI</span>
+                            <h3 class="font-bold dark:text-white text-gray-900 text-lg" data-i18n="fedEngineTitle">FedProx Multi-Node Learning Engine</h3>
+                        </div>
+                        <p class="text-xs text-gray-600 dark:text-gray-300" data-i18n="fedEngineSub">Proximal regularization penalty <span class="font-mono text-purple-600 dark:text-purple-300">µ/2 ||w_local - w_global||²</span> prevents weight divergence across non-IID factory assets.</p>
+                    </div>
+
+                    <div class="flex items-center gap-4 font-mono text-xs">
+                        <div class="text-right">
+                            <div class="text-gray-500 dark:text-gray-400" data-i18n="globalModelSize">Global Model Size:</div>
+                            <div class="text-cyanAccent font-bold">5.4 KB (1,352 Params)</div>
+                        </div>
+                        <div class="text-right">
+                            <div class="text-gray-500 dark:text-gray-400" data-i18n="meshMtu">Mesh MTU Packets:</div>
+                            <div class="text-purple-500 font-bold">6 Fragments / Round</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                    <!-- Global Loss Convergence Curve -->
+                    <div class="glass-panel p-5 rounded-xl space-y-3">
+                        <div class="flex justify-between items-center">
+                            <div>
+                                <h3 class="font-bold dark:text-white text-gray-900 text-base" data-i18n="flLossTitle">FedProx FL Convergence Curve</h3>
+                                <p class="text-xs text-gray-500 dark:text-gray-400" data-i18n="flLossSub">Global Model Autoencoder Loss vs Federated Training Rounds</p>
+                            </div>
+                            <span class="text-xs font-mono text-emeraldAccent">Loss: 0.0082</span>
+                        </div>
+                        <div class="h-64">
+                            <canvas id="chart-fl-loss"></canvas>
+                        </div>
+                    </div>
+
+                    <!-- Non-IID Parameter Drift Comparison -->
+                    <div class="glass-panel p-5 rounded-xl space-y-3">
+                        <div class="flex justify-between items-center">
+                            <div>
+                                <h3 class="font-bold dark:text-white text-gray-900 text-base" data-i18n="flDriftTitle">Non-IID Weight Deviation Matrix</h3>
+                                <p class="text-xs text-gray-500 dark:text-gray-400" data-i18n="flDriftSub">Local node parameter variance before vs after FedProx aggregation</p>
+                            </div>
+                            <span class="text-xs font-mono text-purple-500">5 Active Clients</span>
+                        </div>
+                        <div class="h-64">
+                            <canvas id="chart-fl-drift"></canvas>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Weight Serialization Simulator -->
+                <div class="glass-panel p-5 rounded-xl space-y-4">
+                    <h3 class="font-bold dark:text-white text-gray-900 text-base border-b dark:border-cardBorderDark border-cardBorderLight pb-2" data-i18n="weightSerialization">Weight Serialization &amp; Mesh Packet Transport Buffer</h3>
+
+                    <div class="grid grid-cols-1 md:grid-cols-6 gap-3 font-mono text-xs">
+                        <div class="p-3 bg-gray-50 dark:bg-gray-900 rounded-lg border border-emerald-500/30 flex flex-col justify-between">
+                            <div class="flex justify-between text-[10px] text-gray-400">
+                                <span>Frag #1</span>
+                                <i class="fa-solid fa-circle-check text-emeraldAccent"></i>
+                            </div>
+                            <div class="my-1 font-bold dark:text-white text-gray-800">1016 Bytes</div>
+                            <div class="text-[9px] text-emerald-500">CRC16: 0xA4F2</div>
+                        </div>
+
+                        <div class="p-3 bg-gray-50 dark:bg-gray-900 rounded-lg border border-emerald-500/30 flex flex-col justify-between">
+                            <div class="flex justify-between text-[10px] text-gray-400">
+                                <span>Frag #2</span>
+                                <i class="fa-solid fa-circle-check text-emeraldAccent"></i>
+                            </div>
+                            <div class="my-1 font-bold dark:text-white text-gray-800">1016 Bytes</div>
+                            <div class="text-[9px] text-emerald-500">CRC16: 0x7B19</div>
+                        </div>
+
+                        <div class="p-3 bg-gray-50 dark:bg-gray-900 rounded-lg border border-emerald-500/30 flex flex-col justify-between">
+                            <div class="flex justify-between text-[10px] text-gray-400">
+                                <span>Frag #3</span>
+                                <i class="fa-solid fa-circle-check text-emeraldAccent"></i>
+                            </div>
+                            <div class="my-1 font-bold dark:text-white text-gray-800">1016 Bytes</div>
+                            <div class="text-[9px] text-emerald-500">CRC16: 0x3E88</div>
+                        </div>
+
+                        <div class="p-3 bg-gray-50 dark:bg-gray-900 rounded-lg border border-emerald-500/30 flex flex-col justify-between">
+                            <div class="flex justify-between text-[10px] text-gray-400">
+                                <span>Frag #4</span>
+                                <i class="fa-solid fa-circle-check text-emeraldAccent"></i>
+                            </div>
+                            <div class="my-1 font-bold dark:text-white text-gray-800">1016 Bytes</div>
+                            <div class="text-[9px] text-emerald-500">CRC16: 0x91D4</div>
+                        </div>
+
+                        <div class="p-3 bg-gray-50 dark:bg-gray-900 rounded-lg border border-emerald-500/30 flex flex-col justify-between">
+                            <div class="flex justify-between text-[10px] text-gray-400">
+                                <span>Frag #5</span>
+                                <i class="fa-solid fa-circle-check text-emeraldAccent"></i>
+                            </div>
+                            <div class="my-1 font-bold dark:text-white text-gray-800">1016 Bytes</div>
+                            <div class="text-[9px] text-emerald-500">CRC16: 0xC021</div>
+                        </div>
+
+                        <div class="p-3 bg-gray-50 dark:bg-gray-900 rounded-lg border border-cyanAccent/50 bg-cyanAccent/5 flex flex-col justify-between animate-pulse">
+                            <div class="flex justify-between text-[10px] text-gray-400">
+                                <span>Frag #6</span>
+                                <i class="fa-solid fa-spinner fa-spin text-cyanAccent"></i>
+                            </div>
+                            <div class="my-1 font-bold dark:text-white text-gray-800">320 Bytes</div>
+                            <div class="text-[9px] text-cyanAccent" data-i18n="uploading">Uploading...</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ========================================== -->
+            <!-- SECTION E: ACADEMIC BENCHMARK -->
+            <!-- ========================================== -->
+            <div id="tab-benchmark" class="tab-content hidden space-y-6">
+                <!-- Academic Defense Header -->
+                <div class="glass-panel p-5 rounded-xl border-l-4 border-l-cyanAccent space-y-2">
+                    <h3 class="font-bold dark:text-white text-gray-900 text-lg" data-i18n="benchTitle">Academic &amp; Commercial Architectural Benchmark</h3>
+                    <p class="text-xs text-gray-600 dark:text-gray-300" data-i18n="benchSub">Empirical comparison between our proposed <span class="text-cyanAccent font-mono font-bold">TinyML Federated Mesh</span> architecture and leading commercial IIoT predictive maintenance systems.</p>
+                </div>
+
+                <!-- Comparison Matrix Table -->
+                <div class="glass-panel rounded-xl overflow-hidden">
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left text-xs">
+                            <thead class="bg-gray-100 dark:bg-gray-900 text-gray-700 dark:text-gray-300 font-mono uppercase text-[11px] border-b dark:border-cardBorderDark border-cardBorderLight">
+                                <tr>
+                                    <th class="p-4" data-i18n="colDimension">Architectural Dimension</th>
+                                    <th class="p-4 text-cyanAccent bg-cyanAccent/10" data-i18n="colOurSystem">Our TinyML Mesh</th>
+                                    <th class="p-4">Siemens Edge</th>
+                                    <th class="p-4">Augury Machine Health</th>
+                                    <th class="p-4">Amazon Monitron</th>
+                                </tr>
+                            </thead>
+                            <tbody class="divide-y dark:divide-cardBorderDark divide-cardBorderLight font-mono">
+                                <tr class="hover:bg-gray-50 dark:hover:bg-gray-800/40">
+                                    <td class="p-4 font-sans font-semibold dark:text-white text-gray-900" data-i18n="rowHardware">Target Compute Hardware</td>
+                                    <td class="p-4 text-cyanAccent font-bold bg-cyanAccent/5">ESP32-S3 (MCU: 512KB SRAM)</td>
+                                    <td class="p-4 text-gray-600 dark:text-gray-300">SIMATIC IPC227E Industrial PC</td>
+                                    <td class="p-4 text-gray-600 dark:text-gray-300">Proprietary Cellular Endpoint</td>
+                                    <td class="p-4 text-gray-600 dark:text-gray-300">BLE Sensor + Wi-Fi Hub</td>
+                                </tr>
+
+                                <tr class="hover:bg-gray-50 dark:hover:bg-gray-800/40">
+                                    <td class="p-4 font-sans font-semibold dark:text-white text-gray-900" data-i18n="rowCost">Hardware Cost / Node</td>
+                                    <td class="p-4 text-emeraldAccent font-bold bg-cyanAccent/5">~$28 (MCU + Sensors)</td>
+                                    <td class="p-4 text-crimsonAccent">$1,400 - $3,500 per IPC</td>
+                                    <td class="p-4 text-amberAccent">$650 + SaaS Subscription</td>
+                                    <td class="p-4 text-gray-600 dark:text-gray-300">$115 Sensor + $140 Hub</td>
+                                </tr>
+
+                                <tr class="hover:bg-gray-50 dark:hover:bg-gray-800/40">
+                                    <td class="p-4 font-sans font-semibold dark:text-white text-gray-900" data-i18n="rowLatency">Anomaly Detection Latency</td>
+                                    <td class="p-4 text-emeraldAccent font-bold bg-cyanAccent/5">8 ms (On-Device)</td>
+                                    <td class="p-4 text-gray-600 dark:text-gray-300">2,400 ms (IPC Overhead)</td>
+                                    <td class="p-4 text-amberAccent">35 ms (Cloud Latency)</td>
+                                    <td class="p-4 text-amberAccent">Multi-second Cloud Delay</td>
+                                </tr>
+
+                                <tr class="hover:bg-gray-50 dark:hover:bg-gray-800/40">
+                                    <td class="p-4 font-sans font-semibold dark:text-white text-gray-900" data-i18n="rowParadigm">Learning Paradigm</td>
+                                    <td class="p-4 text-cyanAccent font-bold bg-cyanAccent/5">Federated Learning (FedProx)</td>
+                                    <td class="p-4 text-gray-600 dark:text-gray-300">Static Pre-trained Models</td>
+                                    <td class="p-4 text-gray-600 dark:text-gray-300">Centralized Cloud AI</td>
+                                    <td class="p-4 text-gray-600 dark:text-gray-300">AWS Cloud Anomaly Model</td>
+                                </tr>
+
+                                <tr class="hover:bg-gray-50 dark:hover:bg-gray-800/40">
+                                    <td class="p-4 font-sans font-semibold dark:text-white text-gray-900" data-i18n="rowPrivacy">Raw Data Sovereignty</td>
+                                    <td class="p-4 text-emeraldAccent font-bold bg-cyanAccent/5">100% On-Premises (Zero Egress)</td>
+                                    <td class="p-4 text-emeraldAccent">On-Premises Edge</td>
+                                    <td class="p-4 text-crimsonAccent">Cloud Stream (No Locality)</td>
+                                    <td class="p-4 text-crimsonAccent">Uploaded to AWS Cloud</td>
+                                </tr>
+
+                                <tr class="hover:bg-gray-50 dark:hover:bg-gray-800/40">
+                                    <td class="p-4 font-sans font-semibold dark:text-white text-gray-900" data-i18n="rowCabling">Factory Cabling Requirement</td>
+                                    <td class="p-4 text-emeraldAccent font-bold bg-cyanAccent/5">Zero (Self-Healing Mesh)</td>
+                                    <td class="p-4 text-crimsonAccent">Shielded Industrial Ethernet</td>
+                                    <td class="p-4 text-amberAccent">Cellular Gateway Required</td>
+                                    <td class="p-4 text-gray-600 dark:text-gray-300">Star-Topology BLE to Wi-Fi</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- Visual Benchmark Bar Chart Comparison -->
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                    <div class="glass-panel p-5 rounded-xl space-y-3">
+                        <h3 class="font-bold dark:text-white text-gray-900 text-base" data-i18n="chartCostTitle">Cost Per Node Comparison (USD)</h3>
+                        <div class="h-56">
+                            <canvas id="chart-bench-cost"></canvas>
+                        </div>
+                    </div>
+
+                    <div class="glass-panel p-5 rounded-xl space-y-3">
+                        <h3 class="font-bold dark:text-white text-gray-900 text-base" data-i18n="chartLatencyTitle">Inference Latency Comparison (ms)</h3>
+                        <div class="h-56">
+                            <canvas id="chart-bench-latency"></canvas>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+        </main>
+    </div>
+
+    <!-- JAVASCRIPT LOGIC & DYNAMIC I18N / THEME CONTROL -->
+    <script>
+        // Global State
+        let currentLang = 'en';
+        let currentTheme = 'dark';
+
+        // Chart References
+        let fleetMseChart, fftChart, mfccChart, telemetryMseChart, flLossChart, flDriftChart, benchCostChart, benchLatencyChart;
+
+        // Internationalization (i18n) Translations Object
+        const translations = {
+            en: {
+                suiteVersion: "PdM IIoT Suite v2.4",
+                navOverview: "Fleet Overview",
+                navMesh: "Mesh Topology",
+                navTelemetry: "Edge AI Telemetry",
+                navFederated: "FedProx Analytics",
+                navBenchmark: "Academic Benchmark",
+                targetMcu: "Target MCU:",
+                sensors: "Sensors:",
+                network: "Network:",
+                flRound: "FedProx Round:",
+                titleOverview: "Fleet Executive Overview",
+                mqttStatus: "MQTT Bridge: Online",
+                meshLatency: "Mesh Latency:",
+                loss: "Loss:",
+                injectFault: "Inject Fault",
+                exportPdf: "Export PDF",
+                kpiNodes: "Active ESP32 Nodes",
+                kpiOnline: "100% online",
+                kpiNodeBreakdown: "5 Relays | 12 Leaves | 1 Gateway",
+                kpiHop: "Mesh Hop Depth",
+                kpiMaxHop: "/ 25 Max",
+                kpiSelfHealing: "Self-healing",
+                kpiHealth: "Fleet Health Index",
+                nominal: "Nominal",
+                kpiAnomalies: "Active Anomalies",
+                node04Drift: "Node #04 Bearing Drift",
+                kpiFl: "FedProx FL Round",
+                aggLoss: "Aggregated Loss: 0.0082",
+                chartRealtimeMseTitle: "Real-Time Anomaly Score Trend (MSE)",
+                chartRealtimeMseSub: "On-device Autoencoder reconstruction error across fleet",
+                legendNormalMse: "Normal MSE",
+                legendThreshold: "Anomaly Threshold",
+                liveAlertsTitle: "Live Anomaly Stream",
+                realtimeFeed: "Real-time Feed",
+                alertClearNotice: "Auto-clears nominal warnings after 60s",
+                meshGraphTitle: "ESP-WIFI-MESH Topology Graph",
+                meshGraphSub: "Self-organizing tree structure up to 25 hops deep | Interactive Node Inspector",
+                rootGateway: "Root Gateway (Pi 5)",
+                relayNode: "Relay Node",
+                leafSensor: "Leaf Sensor",
+                mcuHardware: "MCU Hardware:",
+                signalRssi: "Signal RSSI:",
+                parentNode: "Parent Node:",
+                powerSource: "Power Source:",
+                anomalyDrift: "Anomaly (Drift)",
+                selectMachine: "Select Monitored Machine:",
+                dspSampling: "DSP Sampling Rate:",
+                fftWindow: "FFT Window:",
+                fftTitle: "Vibration FFT Spectrum Analysis",
+                fftSub: "ADXL1002 Piezo Accelerometer (0 Hz - 8 kHz Bins)",
+                mfccTitle: "Acoustic MFCC Feature Vector",
+                mfccSub: "ICS-43434 MEMS Acoustic Microphones (13 Mel Coefficients)",
+                tinyMlTitle: "On-Device TinyML Anomaly Detector (AifES Autoencoder)",
+                tinyMlSub: "32 Features Input -> 16 Bottleneck -> 32 Reconstruction (MSE)",
+                warningBearing: "Status: Bearing Wear Warning",
+                energyTitle: "Autonomous Energy Harvester",
+                supercapVolts: "Supercap Voltage (0.47F):",
+                dutyCycle: "Sleep/Wake Cycle:",
+                energyCycle: "Energy Per Cycle:",
+                harvestRate: "Harvesting Rate:",
+                zeroBattery: "Zero battery replacement required",
+                privacyBadge: "Privacy-Preserving AI",
+                fedEngineTitle: "FedProx Multi-Node Learning Engine",
+                fedEngineSub: "Proximal regularization penalty prevents weight divergence across non-IID factory assets.",
+                globalModelSize: "Global Model Size:",
+                meshMtu: "Mesh MTU Packets:",
+                flLossTitle: "FedProx FL Convergence Curve",
+                flLossSub: "Global Model Autoencoder Loss vs Federated Training Rounds",
+                flDriftTitle: "Non-IID Weight Deviation Matrix",
+                flDriftSub: "Local node parameter variance before vs after FedProx aggregation",
+                weightSerialization: "Weight Serialization & Mesh Packet Transport Buffer",
+                uploading: "Uploading...",
+                benchTitle: "Academic & Commercial Architectural Benchmark",
+                benchSub: "Empirical comparison between our proposed TinyML Federated Mesh architecture and leading commercial IIoT predictive maintenance systems.",
+                colDimension: "Architectural Dimension",
+                colOurSystem: "Our TinyML Mesh",
+                rowHardware: "Target Compute Hardware",
+                rowCost: "Hardware Cost / Node",
+                rowLatency: "Anomaly Detection Latency",
+                rowParadigm: "Learning Paradigm",
+                rowPrivacy: "Raw Data Sovereignty",
+                rowCabling: "Factory Cabling Requirement",
+                chartCostTitle: "Cost Per Node Comparison (USD)",
+                chartLatencyTitle: "Inference Latency Comparison (ms)"
+            },
+            ar: {
+                suiteVersion: "منظومة الصيانة التنبؤية v2.4",
+                navOverview: "نظرة عامة على الأجهزة",
+                navMesh: "شبكة الميش (Topology)",
+                navTelemetry: "بيانات الذكاء الاصطناعي",
+                navFederated: "التعلم التجميعي (FedProx)",
+                navBenchmark: "المقارنة الأكاديمية",
+                targetMcu: "المعالج المستهدف:",
+                sensors: "الحساسات:",
+                network: "الشبكة:",
+                flRound: "جولة FedProx:",
+                titleOverview: "لوحة التحكم التنفيذية",
+                mqttStatus: "جسر MQTT: متصل",
+                meshLatency: "زمن استجابة الشبكة:",
+                loss: "فقد البيانات:",
+                injectFault: "حقن خطأ تجريبي",
+                exportPdf: "تصدير تقرير PDF",
+                kpiNodes: "عقد ESP32 النشطة",
+                kpiOnline: "100% متصل الآن",
+                kpiNodeBreakdown: "5 مرحّلات | 12 طرفية | 1 بوابة",
+                kpiHop: "عمق قفزات الشبكة",
+                kpiMaxHop: "/ 25 حد أقصى",
+                kpiSelfHealing: "تعافي ذاتي",
+                kpiHealth: "مؤشر صحة المعدات",
+                nominal: "مستقر وطبيعي",
+                kpiAnomalies: "الأعطال المكتشفة",
+                node04Drift: "انحراف محمل الجهاز #04",
+                kpiFl: "جولة التعلم التجميعي",
+                aggLoss: "متوسط الخسارة: 0.0082",
+                chartRealtimeMseTitle: "معدل خطأ الملاحظة الحية (MSE)",
+                chartRealtimeMseSub: "خطأ إعادة البناء لنموذج Autoencoder على الأجهزة",
+                legendNormalMse: "المعدل الطبيعي",
+                legendThreshold: "حد الإنذار",
+                liveAlertsTitle: "سجل التنبيهات المباشرة",
+                realtimeFeed: "بث مباشر",
+                alertClearNotice: "يتم مسح التنبيهات العادية تلقائياً بعد 60 ثانية",
+                meshGraphTitle: "مخطط شبكة ESP-WIFI-MESH",
+                meshGraphSub: "شبكة شجرية ذاتية التنظيم حتى 25 قفزة | فاحص العقد التفاعلي",
+                rootGateway: "البوابة الرئيسية (Pi 5)",
+                relayNode: "عقدة ترحيل (Relay)",
+                leafSensor: "حساس طرفي (Leaf)",
+                mcuHardware: "معالج العقدة:",
+                signalRssi: "قوة الإشارة:",
+                parentNode: "العقدة الأم:",
+                powerSource: "مصدر الطاقة:",
+                anomalyDrift: "عطل (انحراف اهتزاز)",
+                selectMachine: "اختر المعدة للمعاينة:",
+                dspSampling: "معدل العينات (DSP):",
+                fftWindow: "نافذة FFT:",
+                fftTitle: "تحليل طيف الاهتزاز (FFT Spectrum)",
+                fftSub: "حساس الاهتزاز ADXL1002 (نطاق 0 - 8 كيلوهرتز)",
+                mfccTitle: "الميزات الصوتية (MFCC Features)",
+                mfccSub: "ميكروفون ICS-43434 MEMS (13 معامل صوتي)",
+                tinyMlTitle: "مكشاف الأعطال الذكي (AifES Autoencoder)",
+                tinyMlSub: "32 دخل -> 16 عنق الزجاجة -> 32 إعادة بناء (MSE)",
+                warningBearing: "الحالة: تحذير تآكل المحمل",
+                energyTitle: "منظومة حصاد الطاقة الذاتية",
+                supercapVolts: "جهد المكثف الفائق (0.47F):",
+                dutyCycle: "دورة السكون/الاستيقاظ:",
+                energyCycle: "الطاقة المستهلكة للدورة:",
+                harvestRate: "معدل حصاد الطاقة:",
+                zeroBattery: "لا يتطلب أي تغيير للبطارية طوال العمر التشغيلي",
+                privacyBadge: "ذكاء اصطناعي يحافظ على الخصوصية",
+                fedEngineTitle: "محرك التعلم التجميعي (FedProx Engine)",
+                fedEngineSub: "معامل الجزاء المباشر يمنع تشتت الأوزان بين الأجهزة ذات البيانات غير المتجانسة.",
+                globalModelSize: "حجم النموذج العام:",
+                meshMtu: "حزم الشبكة (MTU):",
+                flLossTitle: "منحنى تقارب نموذج FedProx",
+                flLossSub: "انخفاض خسارة النموذج العام مع زيادة جولات التدريب التجميعي",
+                flDriftTitle: "مصفوفة انحراف أوزان الأجهزة (Non-IID Drift)",
+                flDriftSub: "مقارنة تشتت الأوزان قبل وبعد تطبيق تجميع FedProx",
+                weightSerialization: "مؤقت تسلسل الأوزان وتقسيم الحزم عبر الشبكة",
+                uploading: "جاري الرفع...",
+                benchTitle: "المقارنة المعمارية الأكاديمية والتجارية",
+                benchSub: "مقارنة عملية بين النظام المبتكر (TinyML Federated Mesh) وأبرز الأنظمة العالمية الصناعية.",
+                colDimension: "المعيار المعماري",
+                colOurSystem: "مشروعنا (TinyML Mesh)",
+                rowHardware: "المعالج المستخدم",
+                rowCost: "التكلفة لكل جهاز",
+                rowLatency: "زمن استجابة كشف العطل",
+                rowParadigm: "نموذج التعلم",
+                rowPrivacy: "خصوصية البيانات الخام",
+                rowCabling: "كابلات التوصيل المطلوبة",
+                chartCostTitle: "مقارنة التكلفة لكل عقدة (دولار)",
+                chartLatencyTitle: "مقارنة زمن الاستجابة (ميلي ثانية)"
+            }
+        };
+
+        // Theme Switcher Logic
+        function toggleTheme() {
+            const html = document.documentElement;
+            const themeIcon = document.getElementById('theme-icon');
+            
+            if (html.classList.contains('dark')) {
+                html.classList.remove('dark');
+                currentTheme = 'light';
+                themeIcon.className = 'fa-solid fa-moon text-sm';
+            } else {
+                html.classList.add('dark');
+                currentTheme = 'dark';
+                themeIcon.className = 'fa-solid fa-sun text-sm';
+            }
+            
+            // Redraw charts with adapted themes
+            updateChartsTheme();
+        }
+
+        // Language Switcher (AR ↔ EN) with RTL Support
+        function toggleLanguage() {
+            currentLang = currentLang === 'en' ? 'ar' : 'en';
+            const html = document.documentElement;
+            const langBtnText = document.getElementById('lang-btn-text');
+
+            if (currentLang === 'ar') {
+                html.setAttribute('dir', 'rtl');
+                html.setAttribute('lang', 'ar');
+                langBtnText.innerText = 'English';
+            } else {
+                html.setAttribute('dir', 'ltr');
+                html.setAttribute('lang', 'en');
+                langBtnText.innerText = 'العربية';
+            }
+
+            // Update all translated elements
+            document.querySelectorAll('[data-i18n]').forEach(el => {
+                const key = el.getAttribute('data-i18n');
+                if (translations[currentLang][key]) {
+                    el.innerText = translations[currentLang][key];
+                }
+            });
+
+            // Update current page title
+            const activeNavId = document.querySelector('.nav-btn.text-cyanAccent').id.replace('nav-', '');
+            const titleKeys = {
+                overview: 'titleOverview',
+                mesh: 'meshGraphTitle',
+                telemetry: 'tinyMlTitle',
+                federated: 'fedEngineTitle',
+                benchmark: 'benchTitle'
+            };
+            if (titleKeys[activeNavId]) {
+                document.getElementById('page-title').innerText = translations[currentLang][titleKeys[activeNavId]];
+            }
+        }
+
+        // Navigation Tab Switcher
+        function switchTab(tabId) {
+            document.querySelectorAll('.tab-content').forEach(el => el.classList.add('hidden'));
+            document.querySelectorAll('.nav-btn').forEach(btn => {
+                btn.classList.remove('text-cyanAccent', 'bg-cyanAccent/10', 'border', 'border-cyanAccent/30');
+                btn.classList.add('text-gray-500', 'dark:text-gray-400');
+            });
+
+            document.getElementById(`tab-${tabId}`).classList.remove('hidden');
+            const activeBtn = document.getElementById(`nav-${tabId}`);
+            activeBtn.classList.remove('text-gray-500', 'dark:text-gray-400');
+            activeBtn.classList.add('text-cyanAccent', 'bg-cyanAccent/10', 'border', 'border-cyanAccent/30');
+
+            const titleKeys = {
+                overview: 'titleOverview',
+                mesh: 'meshGraphTitle',
+                telemetry: 'tinyMlTitle',
+                federated: 'fedEngineTitle',
+                benchmark: 'benchTitle'
+            };
+            document.getElementById('page-title').innerText = translations[currentLang][titleKeys[tabId]];
+        }
+
+        // Initialize All Charts on Load
+        window.onload = function() {
+            initFleetMseChart();
+            initFFTChart();
+            initMFCCChart();
+            initTelemetryMseChart();
+            initFlLossChart();
+            initFlDriftChart();
+            initBenchmarkCharts();
+
+            addAlertItem('Node-04', 'Conveyor Motor', 'Bearing degradation detected (MSE: 0.052)', 'danger');
+            addAlertItem('Node-02', 'Compressor', 'Periodic wake cycle sampling completed', 'info');
+
+            setInterval(updateRealtimeTelemetry, 2000);
+        };
+
+        // Get Dynamic Chart Grid and Text Colors based on theme
+        function getChartThemeColors() {
+            const isDark = document.documentElement.classList.contains('dark');
+            return {
+                gridColor: isDark ? '#1F2937' : '#E5E7EB',
+                textColor: isDark ? '#9CA3AF' : '#4B5563'
+            };
+        }
+
+        function updateChartsTheme() {
+            const colors = getChartThemeColors();
+            [fleetMseChart, fftChart, mfccChart, telemetryMseChart, flLossChart, flDriftChart, benchCostChart, benchLatencyChart].forEach(chart => {
+                if (chart && chart.options.scales) {
+                    if (chart.options.scales.x) {
+                        chart.options.scales.x.grid.color = colors.gridColor;
+                        chart.options.scales.x.ticks.color = colors.textColor;
+                    }
+                    if (chart.options.scales.y) {
+                        chart.options.scales.y.grid.color = colors.gridColor;
+                        chart.options.scales.y.ticks.color = colors.textColor;
+                    }
+                    chart.update();
+                }
+            });
+        }
+
+        // --- CHART INITIALIZATIONS ---
+
+        function initFleetMseChart() {
+            const ctx = document.getElementById('chart-fleet-mse').getContext('2d');
+            const colors = getChartThemeColors();
+            fleetMseChart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: Array.from({length: 20}, (_, i) => `${i*2}s ago`).reverse(),
+                    datasets: [
+                        {
+                            label: 'Node-04 MSE',
+                            data: [0.012, 0.015, 0.014, 0.018, 0.022, 0.035, 0.048, 0.052, 0.050, 0.054, 0.051, 0.053, 0.055, 0.052, 0.054, 0.053, 0.056, 0.052, 0.055, 0.053],
+                            borderColor: '#EF4444',
+                            borderWidth: 2,
+                            tension: 0.3,
+                            pointRadius: 2
+                        },
+                        {
+                            label: 'Fleet Average',
+                            data: Array(20).fill(0.012).map(v => v + (Math.random() * 0.004 - 0.002)),
+                            borderColor: '#06B6D4',
+                            borderWidth: 1.5,
+                            tension: 0.3,
+                            pointRadius: 0
+                        },
+                        {
+                            label: 'Threshold',
+                            data: Array(20).fill(0.045),
+                            borderColor: '#F59E0B',
+                            borderWidth: 1,
+                            borderDash: [5, 5],
+                            pointRadius: 0
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { display: false } },
+                    scales: {
+                        x: { grid: { color: colors.gridColor }, ticks: { color: colors.textColor, font: { size: 10 } } },
+                        y: { grid: { color: colors.gridColor }, ticks: { color: colors.textColor, font: { size: 10 } }, min: 0, max: 0.08 }
+                    }
+                }
+            });
+        }
+
+        function initFFTChart() {
+            const ctx = document.getElementById('chart-fft-spectrum').getContext('2d');
+            const colors = getChartThemeColors();
+            const fftBins = Array.from({length: 32}, (_, i) => `${(i * 0.25).toFixed(1)}kHz`);
+            const fftValues = Array.from({length: 32}, (_, i) => i === 8 || i === 9 ? 85 + Math.random()*10 : Math.random() * 20);
+
+            fftChart = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: fftBins,
+                    datasets: [{
+                        data: fftValues,
+                        backgroundColor: fftValues.map(v => v > 60 ? '#EF4444' : '#06B6D4'),
+                        borderRadius: 3
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { display: false } },
+                    scales: {
+                        x: { grid: { display: false }, ticks: { color: colors.textColor, font: { size: 9 } } },
+                        y: { grid: { color: colors.gridColor }, ticks: { color: colors.textColor, font: { size: 10 } }, max: 100 }
+                    }
+                }
+            });
+        }
+
+        function initMFCCChart() {
+            const ctx = document.getElementById('chart-mfcc-features').getContext('2d');
+            const colors = getChartThemeColors();
+            mfccChart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: Array.from({length: 13}, (_, i) => `MFCC-${i+1}`),
+                    datasets: [{
+                        data: [-12.4, 8.2, -3.1, 4.5, -1.2, 0.8, -2.4, 1.1, -0.5, 0.3, -0.1, 0.2, -0.4],
+                        borderColor: '#A855F7',
+                        backgroundColor: 'rgba(168, 85, 247, 0.15)',
+                        fill: true,
+                        tension: 0.3,
+                        pointBackgroundColor: '#A855F7'
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { display: false } },
+                    scales: {
+                        x: { grid: { color: colors.gridColor }, ticks: { color: colors.textColor, font: { size: 10 } } },
+                        y: { grid: { color: colors.gridColor }, ticks: { color: colors.textColor, font: { size: 10 } } }
+                    }
+                }
+            });
+        }
+
+        function initTelemetryMseChart() {
+            const ctx = document.getElementById('chart-telemetry-mse').getContext('2d');
+            const colors = getChartThemeColors();
+            telemetryMseChart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: Array.from({length: 15}, (_, i) => `Window ${i+1}`),
+                    datasets: [
+                        {
+                            data: [0.011, 0.013, 0.012, 0.014, 0.018, 0.032, 0.048, 0.052, 0.055, 0.051, 0.054, 0.053, 0.056, 0.052, 0.054],
+                            borderColor: '#F59E0B',
+                            backgroundColor: 'rgba(245, 158, 11, 0.15)',
+                            fill: true,
+                            tension: 0.3
+                        },
+                        {
+                            data: Array(15).fill(0.045),
+                            borderColor: '#EF4444',
+                            borderDash: [4, 4],
+                            pointRadius: 0
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { display: false } },
+                    scales: {
+                        x: { grid: { color: colors.gridColor }, ticks: { color: colors.textColor, font: { size: 10 } } },
+                        y: { grid: { color: colors.gridColor }, ticks: { color: colors.textColor, font: { size: 10 } } }
+                    }
+                }
+            });
+        }
+
+        function initFlLossChart() {
+            const ctx = document.getElementById('chart-fl-loss').getContext('2d');
+            const colors = getChartThemeColors();
+            flLossChart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: Array.from({length: 42}, (_, i) => `R#${i+1}`),
+                    datasets: [{
+                        data: Array.from({length: 42}, (_, i) => 0.25 * Math.exp(-i/8) + 0.008 + (Math.random()*0.002)),
+                        borderColor: '#10B981',
+                        backgroundColor: 'rgba(16, 185, 129, 0.15)',
+                        fill: true,
+                        tension: 0.2,
+                        pointRadius: 1
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { display: false } },
+                    scales: {
+                        x: { grid: { color: colors.gridColor }, ticks: { color: colors.textColor, font: { size: 9 } } },
+                        y: { grid: { color: colors.gridColor }, ticks: { color: colors.textColor, font: { size: 10 } } }
+                    }
+                }
+            });
+        }
+
+        function initFlDriftChart() {
+            const ctx = document.getElementById('chart-fl-drift').getContext('2d');
+            const colors = getChartThemeColors();
+            flDriftChart = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: ['Node-01', 'Node-02', 'Node-03', 'Node-04', 'Node-05'],
+                    datasets: [
+                        {
+                            label: 'Standard FedAvg Drift',
+                            data: [0.045, 0.038, 0.052, 0.089, 0.041],
+                            backgroundColor: '#EF4444'
+                        },
+                        {
+                            label: 'FedProx Proximal Reg',
+                            data: [0.012, 0.010, 0.014, 0.019, 0.011],
+                            backgroundColor: '#06B6D4'
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { labels: { color: colors.textColor, font: { size: 11 } } } },
+                    scales: {
+                        x: { grid: { display: false }, ticks: { color: colors.textColor, font: { size: 10 } } },
+                        y: { grid: { color: colors.gridColor }, ticks: { color: colors.textColor, font: { size: 10 } } }
+                    }
+                }
+            });
+        }
+
+        function initBenchmarkCharts() {
+            const colors = getChartThemeColors();
+            benchCostChart = new Chart(document.getElementById('chart-bench-cost').getContext('2d'), {
+                type: 'bar',
+                data: {
+                    labels: ['Our TinyML Mesh', 'Amazon Monitron', 'Augury', 'Siemens Edge'],
+                    datasets: [{
+                        data: [28, 255, 650, 1400],
+                        backgroundColor: ['#10B981', '#3B82F6', '#F59E0B', '#EF4444'],
+                        borderRadius: 4
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { display: false } },
+                    scales: {
+                        x: { grid: { display: false }, ticks: { color: colors.textColor, font: { size: 10 } } },
+                        y: { grid: { color: colors.gridColor }, ticks: { color: colors.textColor, font: { size: 10 } } }
+                    }
+                }
+            });
+
+            benchLatencyChart = new Chart(document.getElementById('chart-bench-latency').getContext('2d'), {
+                type: 'bar',
+                data: {
+                    labels: ['Our TinyML Mesh', 'Augury', 'Amazon Monitron', 'Siemens Edge'],
+                    datasets: [{
+                        data: [8, 35, 450, 2400],
+                        backgroundColor: ['#10B981', '#F59E0B', '#F59E0B', '#EF4444'],
+                        borderRadius: 4
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { display: false } },
+                    scales: {
+                        x: { grid: { display: false }, ticks: { color: colors.textColor, font: { size: 10 } } },
+                        y: { grid: { color: colors.gridColor }, ticks: { color: colors.textColor, font: { size: 10 } }, type: 'logarithmic' }
+                    }
+                }
+            });
+        }
+
+        // --- REAL-TIME SIMULATION UPDATES ---
+
+        function updateRealtimeTelemetry() {
+            if (fleetMseChart) {
+                const data = fleetMseChart.data.datasets[0].data;
+                data.shift();
+                data.push(0.050 + (Math.random() * 0.008 - 0.004));
+                fleetMseChart.update('none');
+            }
+
+            if (fftChart) {
+                const fftData = fftChart.data.datasets[0].data;
+                fftData[8] = 80 + Math.random() * 15;
+                fftChart.update('none');
+            }
+
+            document.getElementById('header-latency').innerText = `${(7.5 + Math.random() * 0.6).toFixed(1)} ms`;
+        }
+
+        function triggerSimulatedAnomaly() {
+            addAlertItem('Node-01', 'Water Pump', 'Manual fault injected: High Peak FFT @ 3.4kHz', 'amber');
+            document.getElementById('stat-health').innerText = '91.2%';
+            document.getElementById('stat-anomalies').innerText = '2';
+            document.getElementById('health-bar').style.width = '91.2%';
+            alert(currentLang === 'ar' ? 'تم حقن عطل تجريبي في الجهاز Node-01 (مضخة المياه)!' : 'Fault Injected into Node-01 (Water Pump)!');
+        }
+
+        function inspectMeshNode(id, name, hardware, rssi, parent, power) {
+            document.getElementById('insp-title').innerText = `${id} Inspector (${name})`;
+            document.getElementById('insp-sub').innerText = `MAC: 24:DC:C3:A1:${id.slice(-2)}:00 | Hop Level: Dynamic`;
+            document.getElementById('insp-mcu').innerText = hardware;
+            document.getElementById('insp-rssi').innerText = rssi;
+            document.getElementById('insp-parent').innerText = parent;
+            document.getElementById('insp-power').innerText = power;
+        }
+
+        function addAlertItem(node, comp, msg, type) {
+            const feed = document.getElementById('alert-feed');
+            const time = new Date().toLocaleTimeString();
+            const colorClass = type === 'danger' ? 'border-crimsonAccent/40 bg-crimsonAccent/5 text-crimsonAccent' : 'border-amberAccent/40 bg-amberAccent/5 text-amberAccent';
+            
+            const item = document.createElement('div');
+            item.className = `p-2.5 rounded-lg border ${colorClass} text-xs font-mono space-y-1 animate-fade-in`;
+            item.innerHTML = `
+                <div class="flex justify-between font-bold">
+                    <span>[${node}] ${comp}</span>
+                    <span class="text-[10px] opacity-75">${time}</span>
+                </div>
+                <div class="text-[11px] opacity-90">${msg}</div>
+            `;
+            feed.prepend(item);
+        }
+
+        function exportReport() {
+            alert(currentLang === 'ar' ? "جاري تصدير تقرير الصيانة التنبؤية (PDF)..." : "Exporting Federated TinyML PdM System Summary PDF Report...");
+        }
+    </script>
+</body>
+</html>
