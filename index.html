@@ -162,7 +162,6 @@
       100% { transform: scale(1) rotate(0deg); opacity: 1; }
     }
 
-    /* Animated Mechanical Vibration Waveform inside Splash */
     .wave-bars {
       display: flex;
       align-items: center;
@@ -317,9 +316,16 @@
     .brand {
       display: flex;
       align-items: center;
-      gap: 0.8rem;
+      justify-content: space-between;
+      gap: 0.6rem;
       padding: 0.4rem 0.6rem 1.4rem;
       border-bottom: 1px solid var(--border-color);
+    }
+
+    .brand-main {
+      display: flex;
+      align-items: center;
+      gap: 0.8rem;
     }
 
     .brand-icon {
@@ -457,14 +463,15 @@
 
     .mobile-menu-btn {
       display: none;
-      width: 40px;
-      height: 40px;
+      width: 38px;
+      height: 38px;
       border-radius: 10px;
       border: 1px solid var(--border-color);
       background: var(--bg-card);
       color: var(--text-primary);
       place-items: center;
       cursor: pointer;
+      flex-shrink: 0;
     }
 
     .page-heading {
@@ -807,7 +814,7 @@
       display: none;
       position: fixed;
       inset: 0;
-      background: rgba(5, 8, 17, 0.65);
+      background: rgba(5, 8, 17, 0.68);
       backdrop-filter: blur(4px);
       -webkit-backdrop-filter: blur(4px);
       z-index: 900;
@@ -834,7 +841,7 @@
         bottom: 0;
         inset-inline-start: 0;
         background: var(--bg-secondary);
-        box-shadow: 10px 0 35px rgba(0, 0, 0, 0.75);
+        box-shadow: 12px 0 36px rgba(0, 0, 0, 0.78);
         transform: translateX(-105%);
         z-index: 1000;
       }
@@ -844,10 +851,12 @@
       .sidebar.open {
         transform: translateX(0) !important;
       }
+      .mobile-menu-btn {
+        display: grid;
+      }
       .mobile-close-btn {
         display: grid !important;
       }
-    }
       .content-wrapper {
         padding: 1rem;
       }
@@ -879,7 +888,6 @@
       <div class="radar-ring"></div>
       <div class="orbit-ring"></div>
       <div class="team-emblem">
-        <!-- Custom SVG Team & Edge AI Emblem -->
         <svg width="46" height="46" viewBox="0 0 48 48" fill="none">
           <path d="M24 4L41 14V34L24 44L7 34V14L24 4Z" stroke="#38BDF8" stroke-width="2.5" fill="rgba(56, 189, 248, 0.1)"/>
           <circle cx="24" cy="24" r="6" fill="#FBBF24"/>
@@ -904,7 +912,7 @@
     <div class="splash-progress-wrap">
       <div class="splash-progress-fill"></div>
     </div>
-    <div class="mono" style="font-size:0.75rem; color:#64748B;" id="splashStatusText">Initializing ESP-WIFI-MESH &amp; FedProx Engine...</div>
+    <div class="mono" style="font-size:0.75rem; color:#64748B;">Initializing ESP-WIFI-MESH &amp; FedProx Engine...</div>
 
     <button class="skip-intro-btn mono" onclick="dismissSplash()">Skip Intro &rarr;</button>
   </div>
@@ -923,13 +931,18 @@
     <aside class="sidebar" id="sidebar">
       <div>
         <div class="brand">
-          <div class="brand-icon">
-            <i data-lucide="cpu"></i>
+          <div class="brand-main">
+            <div class="brand-icon">
+              <i data-lucide="cpu"></i>
+            </div>
+            <div>
+              <div class="brand-title">PulseMesh AI</div>
+              <span class="brand-sub" data-i18n="brandSub">TinyML & FedProx IIoT Platform</span>
+            </div>
           </div>
-          <div>
-            <div class="brand-title">PulseMesh AI</div>
-            <span class="brand-sub" data-i18n="brandSub">TinyML & FedProx IIoT Platform</span>
-          </div>
+          <button class="mobile-menu-btn mobile-close-btn" style="display:none;" onclick="toggleSidebar(false)" aria-label="Close Menu">
+            <i data-lucide="x"></i>
+          </button>
         </div>
 
         <ul class="nav-list">
@@ -990,19 +1003,16 @@
         </div>
 
         <div class="topbar-actions">
-          <!-- Replay Intro Motion Button -->
           <button class="icon-pill-btn" onclick="replaySplash()" title="Replay Team Motion Intro">
             <i data-lucide="sparkles" style="color:var(--accent-gold);"></i>
             <span class="btn-label" data-i18n="introBtn">Intro</span>
           </button>
 
-          <!-- Language Toggle Button -->
           <button class="icon-pill-btn" onclick="toggleLanguage()" id="langToggleBtn" title="Change Language">
             <i data-lucide="languages"></i>
             <span id="langLabel">العربية</span>
           </button>
 
-          <!-- Theme Toggle Button -->
           <button class="icon-pill-btn" onclick="toggleTheme()" id="themeToggleBtn" title="Switch Theme">
             <i data-lucide="sun" id="themeIcon"></i>
             <span class="btn-label" id="themeLabel" data-i18n="lightMode">Light Mode</span>
@@ -1071,7 +1081,6 @@
             </div>
           </div>
 
-          <!-- Live Anomaly Score & Spectrum Preview -->
           <div class="charts-grid-2">
             <div class="glass-card">
               <div class="card-title-row">
@@ -1100,7 +1109,6 @@
             </div>
           </div>
 
-          <!-- Devices List with Per-Page Selector -->
           <div class="glass-card">
             <div class="card-title-row">
               <div class="card-title">
@@ -1120,7 +1128,6 @@
                 </select>
               </div>
 
-              <!-- Device Count Per Page Selector -->
               <div class="control-group">
                 <label for="pageSizeSelect" style="font-size:0.84rem; color:var(--text-secondary); font-weight:600;" data-i18n="showCountLabel">Devices per page:</label>
                 <select id="pageSizeSelect" class="styled-select mono" onchange="resetAndRenderDevices()">
@@ -1168,7 +1175,6 @@
               </div>
               <div class="mesh-stage">
                 <svg class="mesh-svg" viewBox="0 0 600 340">
-                  <!-- Links -->
                   <line x1="300" y1="50" x2="170" y2="150" class="mesh-link" />
                   <line x1="300" y1="50" x2="430" y2="150" class="mesh-link" />
                   <line x1="170" y1="150" x2="90" y2="270" class="mesh-link" />
@@ -1176,13 +1182,11 @@
                   <line x1="430" y1="150" x2="360" y2="270" class="mesh-link" />
                   <line x1="430" y1="150" x2="510" y2="270" class="mesh-link" style="stroke:var(--accent-gold);" />
 
-                  <!-- Root Node -->
                   <g class="mesh-node-g" onclick="selectMeshNode('ROOT-PI5', 'Raspberry Pi 5 + ESP32 Root', '0 Hops', '-32 dBm', 'AC Main Power')">
                     <circle cx="300" cy="50" r="24" fill="#A855F7" />
                     <text x="300" y="55" text-anchor="middle" fill="#fff" font-size="11" font-weight="bold">ROOT</text>
                   </g>
 
-                  <!-- Relay Nodes -->
                   <g class="mesh-node-g" onclick="selectMeshNode('NODE-01', 'Main Centrifugal Pump #1', '1 Hop (Relay)', '-54 dBm', 'LiPo 92%')">
                     <circle cx="170" cy="150" r="20" fill="#38BDF8" />
                     <text x="170" y="154" text-anchor="middle" fill="#050811" font-size="10" font-weight="bold">N-01</text>
@@ -1193,7 +1197,6 @@
                     <text x="430" y="154" text-anchor="middle" fill="#050811" font-size="10" font-weight="bold">N-02</text>
                   </g>
 
-                  <!-- Leaf Nodes -->
                   <g class="mesh-node-g" onclick="selectMeshNode('NODE-03', 'Conveyor Gearbox A', '2 Hops (Leaf)', '-64 dBm', 'LiPo 81%')">
                     <circle cx="90" cy="270" r="18" fill="#10B981" />
                     <text x="90" y="274" text-anchor="middle" fill="#fff" font-size="10" font-weight="bold">N-03</text>
@@ -1209,7 +1212,6 @@
                     <text x="360" y="274" text-anchor="middle" fill="#fff" font-size="10" font-weight="bold">N-05</text>
                   </g>
 
-                  <!-- Energy Harvesting Piezo Node -->
                   <g class="mesh-node-g" onclick="selectMeshNode('NODE-EH06', 'Auxiliary Turbine (Piezo Harvester)', 'ESP-NOW Burst', '-62 dBm', 'Supercap 4.1V (Self-Powered)')">
                     <circle cx="510" cy="270" r="18" fill="#FBBF24" />
                     <text x="510" y="274" text-anchor="middle" fill="#050811" font-size="9" font-weight="bold">EH-06</text>
@@ -1378,7 +1380,6 @@
   </div>
 
   <script>
-    // ================= 1. SPLASH SCREEN MOTION CONTROL =================
     let splashTimeout;
 
     function dismissSplash() {
@@ -1390,13 +1391,12 @@
       const splash = document.getElementById('splashScreen');
       const fill = splash.querySelector('.splash-progress-fill');
       fill.style.animation = 'none';
-      void fill.offsetWidth; // trigger reflow
+      void fill.offsetWidth;
       fill.style.animation = 'fillProgress 2.3s cubic-bezier(0.22, 1, 0.36, 1) forwards';
       splash.classList.remove('hidden');
       splashTimeout = setTimeout(dismissSplash, 2600);
     }
 
-    // ================= 2. TRANSLATIONS (ENGLISH DEFAULT & ARABIC) =================
     const i18n = {
       en: {
         brandSub: "TinyML & FedProx IIoT Platform",
@@ -1507,7 +1507,6 @@
     let currentView = 'overview';
     let currentPage = 1;
 
-    // ================= 3. MOCK FLEET DATA (24 DEVICES) =================
     const machineNames = [
       ["NODE-01", "Centrifugal Pump #1", "مضخة طرد مركزي #1", "normal", "0.014", "-52 dBm", "LiPo 94%"],
       ["NODE-02", "HVAC Chiller Unit", "وحدة تبريد صناعية HVAC", "normal", "0.018", "-56 dBm", "LiPo 89%"],
@@ -1535,7 +1534,6 @@
       ["NODE-24", "Filtration Blower Unit", "وحدة نفخ الفلاتر", "normal", "0.015", "-61 dBm", "LiPo 86%"]
     ];
 
-    // ================= 4. TABLE RENDER & PAGINATION =================
     function resetAndRenderDevices() {
       currentPage = 1;
       renderDevicesTable();
@@ -1608,7 +1606,6 @@
       }
     }
 
-    // ================= 5. NAVIGATION & INTERACTIONS =================
     function switchView(viewId, btnEl) {
       currentView = viewId;
       document.querySelectorAll('.view-section').forEach(sec => sec.classList.remove('active'));
@@ -1651,7 +1648,6 @@
       document.getElementById('inspPower').textContent = power;
     }
 
-    // ================= 6. LANGUAGE & THEME SWITCHERS =================
     function toggleLanguage() {
       currentLang = currentLang === 'en' ? 'ar' : 'en';
       const htmlEl = document.documentElement;
@@ -1690,7 +1686,6 @@
       updateChartsTheme();
     }
 
-    // ================= 7. CHART.JS VISUALIZATIONS =================
     let charts = {};
 
     function getChartColors() {
@@ -1704,7 +1699,6 @@
     function initCharts() {
       const c = getChartColors();
 
-      // 1. Live MSE Chart
       const mseCtx = document.getElementById('mseLiveChart').getContext('2d');
       charts.mse = new Chart(mseCtx, {
         type: 'line',
@@ -1739,7 +1733,6 @@
         }
       });
 
-      // 2. FFT Spectrum Chart
       const fftCtx = document.getElementById('fftOverviewChart').getContext('2d');
       charts.fft = new Chart(fftCtx, {
         type: 'bar',
@@ -1763,7 +1756,6 @@
         }
       });
 
-      // 3. MFCC Chart
       const mfccCtx = document.getElementById('mfccChart').getContext('2d');
       charts.mfcc = new Chart(mfccCtx, {
         type: 'radar',
@@ -1791,7 +1783,6 @@
         }
       });
 
-      // 4. Memory Budget Doughnut
       const memCtx = document.getElementById('memoryChart').getContext('2d');
       charts.mem = new Chart(memCtx, {
         type: 'doughnut',
@@ -1810,7 +1801,6 @@
         }
       });
 
-      // 5. Federated Learning Loss Chart
       const flCtx = document.getElementById('flLossChart').getContext('2d');
       charts.fl = new Chart(flCtx, {
         type: 'line',
@@ -1843,7 +1833,6 @@
         }
       });
 
-      // 6. Benchmark Cost Chart
       const costCtx = document.getElementById('benchCostChart').getContext('2d');
       charts.cost = new Chart(costCtx, {
         type: 'bar',
@@ -1867,7 +1856,6 @@
         }
       });
 
-      // 7. Benchmark Latency Chart
       const latCtx = document.getElementById('benchLatencyChart').getContext('2d');
       charts.lat = new Chart(latCtx, {
         type: 'bar',
@@ -1915,7 +1903,6 @@
       });
     }
 
-    // Live Telemetry Simulation Loop
     setInterval(() => {
       if (!charts.mse) return;
       const nextVal = +(0.012 + Math.random() * 0.011).toFixed(3);
@@ -1925,7 +1912,6 @@
       charts.mse.update('none');
     }, 2200);
 
-    // Initialize App
     window.addEventListener('DOMContentLoaded', () => {
       lucide.createIcons();
       renderDevicesTable();
